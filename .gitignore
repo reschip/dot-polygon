@@ -1,0 +1,47 @@
+# Archivos de objetos y binarios
+obj/
+poligonos
+
+test_cursor
+
+
+#mis archivos
+makefile
+README.md
+visualizar.py
+veracruz.json
+.txt
+poligonos.txt 
+prueba.txt 
+Makefile 
+coordenadas.txt 
+puntos.txt  
+script.py 
+test.txt 
+veracruz.json 
+visualiazer.py 
+
+# Archivos de datos generados
+*.dat
+*.png
+
+# Archivos de resultados
+resultados.txt
+
+# Archivos temporales y de prueba
+*.out
+*.log
+*.tmp
+
+# Archivos de respaldo de editores
+*~
+*.swp
+
+# Otros archivos de sistema
+.DS_Store
+Thumbs.db
+
+# No ignorar archivos fuente ni documentación
+!*.c
+!*.h
+!*.md
