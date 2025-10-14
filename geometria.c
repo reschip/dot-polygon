@@ -2,13 +2,14 @@
 #include <math.h>
 #include "geometria.h"
 
-#define MAX_VERTICES_POLIGONO 5000
-
-Punto puntos[MAX_PUNTOS];
-int num_puntos = 0;
-int poligonos[MAX_POLIGONOS][MAX_VERTICES_POLIGONO];
-int num_vertices_poligono[MAX_POLIGONOS];
+Lista poligonos[MAX_POLIGONOS];
 int num_poligonos = 0;
+int num_puntos = 0;
+
+Punto get_punto(int idx) {
+    // Ahora cada posición del cursor guarda un Punto completo
+    return cursor[idx].d;
+}
 
 int agregar_punto(double x, double y) {
     if (num_puntos >= MAX_PUNTOS) {
@@ -16,25 +17,37 @@ int agregar_punto(double x, double y) {
         return -1;
     }
     
-    puntos[num_puntos].x = x;
-    puntos[num_puntos].y = y;
-    return num_puntos++;
+    int idx = num_puntos;
+    
+    // Guardar el Punto completo en una sola posición
+    cursor[idx].d.x = x;
+    cursor[idx].d.y = y;
+    
+    num_puntos++;
+    return idx;
 }
 
-enum { POLIGONO_OK = 0, POLIGONO_ERROR = -1 };
 int agregar_poligono(int* vertices, int n) {
     if (num_poligonos >= MAX_POLIGONOS) {
         printf("Error: demasiados polígonos (máximo %d)\n", MAX_POLIGONOS);
-        return POLIGONO_ERROR;
+        return -1;
     }
-    if (n < 3 || n > MAX_VERTICES_POLIGONO) {
-        printf("Error: número de vértices inválido (%d)\n", n);
-        return POLIGONO_ERROR;
+    if (n < 3) {
+        printf("Error: polígono debe tener al menos 3 vértices\n");
+        return -1;
     }
+    
+    inicializa_lista(&poligonos[num_poligonos]);
+    
+    // Ahora insertamos Puntos completos, no índices
     for (int i = 0; i < n; i++) {
-        poligonos[num_poligonos][i] = vertices[i];
+        Punto p = get_punto(vertices[i]);  // Obtener el punto desde el cursor
+        if (inserta_final(p, &poligonos[num_poligonos]) == -1) {
+            printf("Error: no se pudo agregar vértice al polígono\n");
+            return -1;
+        }
     }
-    num_vertices_poligono[num_poligonos] = n;
+    
     return num_poligonos++;
 }
 
@@ -43,24 +56,27 @@ void calcular_bounding_box(int poligono_idx, double *xmin, double *ymin, double 
         *xmin = *xmax = *ymin = *ymax = 0.0;
         return;
     }
-    int n = num_vertices_poligono[poligono_idx];
-    if (n < 1) {
+    
+    Lista *poly = &poligonos[poligono_idx];
+    if (poly->tamano < 1) {
         *xmin = *xmax = *ymin = *ymax = 0.0;
         return;
     }
-    int v = poligonos[poligono_idx][0];
-    *xmin = *xmax = puntos[v].x;
-    *ymin = *ymax = puntos[v].y;
-    for (int i = 1; i < n; i++) {
-        v = poligonos[poligono_idx][i];
-        double x = puntos[v].x;
-        double y = puntos[v].y;
-        if (x < *xmin) *xmin = x;
-        if (x > *xmax) *xmax = x;
-        if (y < *ymin) *ymin = y;
-        if (y > *ymax) *ymax = y;
+    
+    // Ahora recupera devuelve Puntos directamente
+    Punto p = recupera(0, poly);
+    *xmin = *xmax = p.x;
+    *ymin = *ymax = p.y;
+    
+    for (int i = 1; i < poly->tamano; i++) {
+        p = recupera(i, poly);
+        if (p.x < *xmin) *xmin = p.x;
+        if (p.x > *xmax) *xmax = p.x;
+        if (p.y < *ymin) *ymin = p.y;
+        if (p.y > *ymax) *ymax = p.y;
     }
-    printf("[DEBUG] Polígono %d: Bounding box: xmin=%.6f, xmax=%.6f, ymin=%.6f, ymax=%.6f\n", poligono_idx, *xmin, *xmax, *ymin, *ymax);
+    printf("[DEBUG] Polígono %d: Bounding box: xmin=%.6f, xmax=%.6f, ymin=%.6f, ymax=%.6f\n", 
+           poligono_idx, *xmin, *xmax, *ymin, *ymax);
     printf("[DEBUG] Vértices del polígono %d:\n", poligono_idx);
 }
 
@@ -78,32 +94,24 @@ bool punto_en_poligono(Punto p, int poligono_idx) {
     if (poligono_idx < 0 || poligono_idx >= num_poligonos) {
         return false;
     }
-    int n = num_vertices_poligono[poligono_idx];
     
+    Lista *poly = &poligonos[poligono_idx];
+    int n = poly->tamano;
+    
+    // Ahora recupera devuelve Puntos directamente
     for (int i = 0; i < n; i++) {
-        int v1 = poligonos[poligono_idx][i];
-        int v2 = poligonos[poligono_idx][(i + 1) % n];
+        Punto v1 = recupera(i, poly);
+        Punto v2 = recupera((i + 1) % n, poly);
         
-        if (v1 < 0 || v1 >= num_puntos || v2 < 0 || v2 >= num_puntos) {
-            continue;
-        }
-        
-        if (punto_sobre_segmento(p, puntos[v1], puntos[v2])) {
+        if (punto_sobre_segmento(p, v1, v2)) {
             return true;
         }
     }
     
     int cruces = 0;
     for (int i = 0; i < n; i++) {
-        int v1 = poligonos[poligono_idx][i];
-        int v2 = poligonos[poligono_idx][(i + 1) % n];
-        
-        if (v1 < 0 || v1 >= num_puntos || v2 < 0 || v2 >= num_puntos) {
-            continue;
-        }
-        
-        Punto a = puntos[v1];
-        Punto b = puntos[v2];
+        Punto a = recupera(i, poly);
+        Punto b = recupera((i + 1) % n, poly);
         
         if (a.y > b.y) {
             Punto temp = a;
@@ -121,4 +129,69 @@ bool punto_en_poligono(Punto p, int poligono_idx) {
     }
     
     return (cruces % 2 == 1);
+}
+
+int get_num_puntos(void) {
+    return num_puntos;
+}
+
+// Funciones de utilidad para visualización de polígonos
+int get_num_poligonos(void) {
+    return num_poligonos;
+}
+
+void imprime_poligono(int poligono_idx) {
+    if (poligono_idx < 0 || poligono_idx >= num_poligonos) {
+        printf("Error: índice de polígono inválido (%d). Hay %d polígonos.\n", 
+               poligono_idx, num_poligonos);
+        return;
+    }
+    
+    char nombre[100];
+    snprintf(nombre, sizeof(nombre), "Polígono %d", poligono_idx);
+    imprime_lista(&poligonos[poligono_idx], nombre);
+}
+
+void imprime_todos_poligonos(void) {
+    printf("\n╔════════════════════════════════════════╗\n");
+    printf("║  LISTADO COMPLETO DE POLÍGONOS        ║\n");
+    printf("╚════════════════════════════════════════╝\n");
+    printf("Total de polígonos: %d\n", num_poligonos);
+    
+    if (num_poligonos == 0) {
+        printf("No hay polígonos registrados.\n");
+        return;
+    }
+    
+    for (int i = 0; i < num_poligonos; i++) {
+        imprime_poligono(i);
+    }
+}
+
+void imprime_resumen_poligonos(void) {
+    printf("\n╔════════════════════════════════════════╗\n");
+    printf("║  RESUMEN DE POLÍGONOS                 ║\n");
+    printf("╚════════════════════════════════════════╝\n");
+    printf("Total de polígonos: %d\n", num_poligonos);
+    printf("Total de puntos: %d\n\n", num_puntos);
+    
+    if (num_poligonos == 0) {
+        printf("No hay polígonos registrados.\n");
+        return;
+    }
+    
+    printf("┌─────────┬──────────┬──────────────────────────────────────────────────┐\n");
+    printf("│ Polígono│ Vértices │ Bounding Box (xmin, xmax, ymin, ymax)           │\n");
+    printf("├─────────┼──────────┼──────────────────────────────────────────────────┤\n");
+    
+    for (int i = 0; i < num_poligonos; i++) {
+        double xmin, ymin, xmax, ymax;
+        calcular_bounding_box(i, &xmin, &ymin, &xmax, &ymax);
+        
+        // Suprimir el debug output temporalmente
+        printf("│ %7d │ %8d │ (%.2f, %.2f, %.2f, %.2f) │\n", 
+               i, poligonos[i].tamano, xmin, xmax, ymin, ymax);
+    }
+    
+    printf("└─────────┴──────────┴──────────────────────────────────────────────────┘\n\n");
 }

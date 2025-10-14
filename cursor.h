@@ -3,13 +3,17 @@
 
 #include <stdbool.h>
 
-// Constantes
-#define N 500000
+#define N 2000000
 #define MAX_PUNTOS 250000
 #define MAX_POLIGONOS 1000
 
-// Tipos de datos
-typedef int dato;
+// Estructura de Punto (movida aquí para usarla como dato)
+typedef struct {
+    double x;
+    double y;
+} Punto;
+
+typedef Punto dato;
 
 typedef struct {
     dato d;
@@ -17,14 +21,13 @@ typedef struct {
 } Nodo;
 
 typedef struct {
-    int l;       // índice al primer elemento
-    int tamano;  // número de elementos
+    int l;
+    int ultimo;
+    int tamano;
 } Lista;
 
-// Variables globales del cursor
 extern Nodo cursor[N];
 
-// Funciones del cursor
 void inicializa_cursor(void);
 void inicializa_lista(Lista *L);
 int inserta_final(dato d, Lista *L);
@@ -34,4 +37,9 @@ void anula(Lista *L);
 int busca(dato d, Lista *L);
 int borra(int p, Lista *L);
 
-#endif // CURSOR_H
+// Funciones de utilidad para visualización
+void imprime_lista(Lista *L, const char *nombre);
+int tamano_lista(Lista *L);
+bool esta_vacia(Lista *L);
+
+#endif

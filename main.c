@@ -13,7 +13,6 @@ int main(int argc, char *argv[]) {
     
     inicializa_cursor();
     
-    
     printf("1. Leyendo puntos del archivo: %s\n", argv[1]);
     int puntos_leidos = leer_puntos_archivo(argv[1]);
     if (puntos_leidos == -1) {
